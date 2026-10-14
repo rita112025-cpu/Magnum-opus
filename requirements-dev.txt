@@ -1,0 +1,12 @@
+# Test tooling (exact pins). Install: setup.bat --dev
+-r requirements-optional.txt
+pytest==8.4.2
+iniconfig==2.3.1
+packaging==26.3
+pluggy==1.6.0
+Pygments==2.21.0
+colorama==0.4.6 ; sys_platform == "win32"
+playwright==1.56.0     # UI tests; browser binaries are a separate, explicit step (see docs/maintenance.md)
+greenlet==3.5.6
+pyee==13.0.1
+typing_extensions==4.16.0

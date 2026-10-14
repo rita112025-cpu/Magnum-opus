@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "magnum-opus-impact-radar"
+version = "0.1.0"
+description = "Magnum Opus 工程變更影響雷達：要求文件改版、BIM 設備資料、會議決議的可追溯變更影響清單"
+requires-python = ">=3.11"
+license = { text = "Proprietary (internal) — see README" }
+dependencies = []
+
+[project.optional-dependencies]
+optional = ["pypdf==6.17.0", "openpyxl==3.1.5"]
+
+[project.scripts]
+impact-radar = "impact_radar.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["impact_radar*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
