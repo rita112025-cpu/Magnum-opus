@@ -1,7 +1,6 @@
 """Job runner reliability and parser adapters."""
 import time
 import zipfile
-from pathlib import Path
 
 import pytest
 
@@ -108,6 +107,7 @@ def test_docx_corrupt_is_failed(tmp_path):
 
 def test_isolated_parser_timeout(tmp_path, monkeypatch):
     """A hanging optional parser is killed and reported as failed (not empty)."""
+    pytest.importorskip("pypdf")  # needs an available isolated adapter for .pdf
     from impact_radar import parsers
     p = tmp_path / "x.pdf"
     p.write_bytes(b"%PDF-1.4")
@@ -123,6 +123,7 @@ def test_isolated_parser_timeout(tmp_path, monkeypatch):
 
 
 def test_isolated_parser_crash(tmp_path, monkeypatch):
+    pytest.importorskip("pypdf")
     from impact_radar import parsers
     p = tmp_path / "x.pdf"
     p.write_bytes(b"%PDF-1.4")
@@ -145,3 +146,11 @@ def test_xlsx_adapter_cell_locator(tmp_path):
     wb.save(p)
     r = parse_file(str(p))
     assert r.status == "parsed" and r.spans[0].sheet == "設備" and r.spans[0].cell == "A2:D2"
+
+
+def test_corrupt_pdf_is_failed_not_empty(tmp_path):
+    pytest.importorskip("pypdf")
+    p = tmp_path / "broken.pdf"
+    p.write_bytes(b"%PDF-1.4\n this is not a real pdf \n%%EOF")
+    r = parse_file(str(p))
+    assert r.status == "failed" and r.error

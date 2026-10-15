@@ -6,7 +6,7 @@ from impact_radar.search import search
 
 import pytest
 
-from .conftest import impacts_for, run_pipeline, sample_inputs
+from .conftest import impacts_for, run_pipeline
 
 
 def test_chinese_search_measured(app, demo):

@@ -7,7 +7,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .base import ParseResult, ParserAdapter, Span  # noqa: F401
+from .base import ParseResult, ParserAdapter, Span  # noqa: F401  (re-exported)
+
+__all__ = ["ParseResult", "ParserAdapter", "Span", "ADAPTERS", "adapter_status", "choose_adapter", "get_adapter", "parse_file"]
 from .csvp import CsvAdapter
 from .docx import DocxAdapter
 from .optional import DoclingAdapter, IfcAdapter, MarkItDownAdapter, OpenpyxlAdapter, PypdfAdapter

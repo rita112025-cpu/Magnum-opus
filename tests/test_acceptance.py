@@ -4,6 +4,8 @@ from __future__ import annotations
 import csv
 import io
 import json
+
+import pytest
 from pathlib import Path
 
 from impact_radar.ids import sha256_file
@@ -147,8 +149,8 @@ def test_08_same_name_different_content(app, runner, tmp_path):
 
 # 9. parse failure vs missing data are distinct
 def test_09_failure_vs_missing_distinct(app, runner, tmp_path):
-    bad = tmp_path / "broken.pdf"
-    bad.write_bytes(b"%PDF-1.4\n this is not a real pdf \n%%EOF")
+    bad = tmp_path / "broken.docx"  # built-in parser, so this runs without optional packages
+    bad.write_bytes(b"PK\x03\x04 truncated synthetic docx")
     empty = tmp_path / "empty.txt"
     empty.write_bytes(b"")
     dwg = tmp_path / "model.dwg"
@@ -161,7 +163,7 @@ def test_09_failure_vs_missing_distinct(app, runner, tmp_path):
     assert status == "partial"  # one file failed, others continued
     st = {v["original_name"]: v["parse_status"] for v in app.db.query(
         "SELECT original_name, parse_status FROM document_version WHERE project_id=?", (pid,))}
-    assert st == {"broken.pdf": "failed", "empty.txt": "empty", "model.dwg": "unsupported", "nounit.md": "parsed"}
+    assert st == {"broken.docx": "failed", "empty.txt": "empty", "model.dwg": "unsupported", "nounit.md": "parsed"}
     kinds = {r["kind"] for r in app.db.query("SELECT kind FROM issue WHERE project_id=?", (pid,))}
     assert {"parse_failed", "empty_document", "parse_unsupported", "missing_unit"} <= kinds
     steps = {r["item"]: r["status"] for r in app.db.query("SELECT item, status FROM job_step WHERE job_id=? AND step='ingest'", (jid,))}
@@ -196,6 +198,7 @@ def test_10_citations_locate_source(app, demo, report):
 
 
 def test_10b_pdf_citations_physical_page(app, runner):
+    pytest.importorskip("pypdf")
     pdf = FIXTURES / "synthetic_req_2pages.pdf"
     pid, _, status = run_pipeline(app, runner, "pdf", [{"path": str(pdf), "kind": "requirement"}])
     assert status == "succeeded"
@@ -214,6 +217,7 @@ def test_10b_pdf_citations_physical_page(app, runner):
 
 
 def test_10c_pdf_page_labels_only_when_declared(app, runner):
+    pytest.importorskip("pypdf")
     pdf = FIXTURES / "synthetic_req_labeled.pdf"
     pid, _, _ = run_pipeline(app, runner, "pdf-labels", [{"path": str(pdf), "kind": "requirement"}])
     pages = {(s["pdf_page"], s["printed_page"]) for s in app.db.query(
