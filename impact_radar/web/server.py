@@ -365,7 +365,7 @@ def v_impacts(h: Handler, pid: str):
     cards = []
     for r in rows:
         a = r["asset"]
-        tag = a["tag"] or f"（無編號，第 {a['row_no']} 列）"
+        tag = a["tag"] or f"（無編號，{a['source_label']}）"
         acts = (h.f(f"/p/{pid}/review", {"entity_type": "impact", "entity_id": r["impact_id"], "action": "confirm", "back": back},
                     "確認影響", extra_html='<input type="text" name="note" placeholder="確認說明（可選）"> ') + " " +
                 h.f(f"/p/{pid}/review", {"entity_type": "impact", "entity_id": r["impact_id"], "action": "reject", "back": back},

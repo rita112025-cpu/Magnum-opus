@@ -351,7 +351,7 @@ def evaluate(req, req_status: str, version, asset, link_type: str, duplicate_cou
 
 
 def suggestions_for(evaluation, reasons, missing, req, asset, link_type) -> list[str]:
-    tag = asset["asset_tag"] or f"設備表第 {asset['row_no']} 列"
+    tag = asset["asset_tag"] or asset["source_label"]
     s = []
     if link_type == "C_text_candidate":
         s.append(f"確認條文 {req['clause_id']} 是否適用於 {tag}；適用時於「受影響設備」建立使用者對應")
@@ -404,7 +404,7 @@ def compute_impacts(c: sqlite3.Connection, pid: str, rs: ReviewState, effective_
                           span_id=req["span_id"], discriminator=tag)
             for a in found:
                 links[a["id"]] = ("A_explicit_id",
-                                  f"條文 {req['clause_id']} 原文含設備編號「{tag}」，與設備表第 {a['row_no']} 列設備編號相同")
+                                  f"條文 {req['clause_id']} 原文含設備編號「{tag}」，與{a['source_label']}的設備編號相同")
         for m in rs.all("requirement", "map_asset", req["id"]):
             for a in by_tag.get((m["value"] or "").strip().upper(), []):
                 if a["id"] not in links or links[a["id"]][0] != "A_explicit_id":
@@ -416,7 +416,7 @@ def compute_impacts(c: sqlite3.Connection, pid: str, rs: ReviewState, effective_
                 cat = (a["category"] or "").strip()
                 if a["id"] not in links and len(cat) >= 2 and cat in req["text"]:
                     links[a["id"]] = ("C_text_candidate",
-                                      f"條文文字含「{cat}」，與設備表第 {a['row_no']} 列設備種類相同（推導，未確認）")
+                                      f"條文文字含「{cat}」，與{a['source_label']}的設備種類相同（推導，未確認）")
         if not links and ch["change_type"] != "removed" and req["parameter"] == "height":
             add_issue(c, pid, "analysis", "change_without_asset", "missing_evidence", "change", ch["id"],
                       f"條文 {ch['clause_id']} 有變更，但未找到任何對應設備（明確編號、使用者對應或文字候選）", {},

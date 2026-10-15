@@ -119,15 +119,15 @@ def apply_mapping(app, project_id: str, version_id: str, mapping: dict) -> dict:
                 unit_src = "inline"
             elif h and h["unit_source"] == "hint":
                 unit_src = r["unit_src"]
+            where = rec.get("label") or f"設備表第 {row_no} 列"
             c.execute(
-                """INSERT INTO asset(id, project_id, version_id, span_id, row_no, asset_tag, location, category,
-                   size_raw, height_raw, height_unit_raw, height_unit_source, height_mm, height_datum,
-                   height_datum_raw, height_datum_source, extra_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-                (aid, project_id, version_id, span_id, row_no, r["tag"], cell(rec, "location")[0],
+                """INSERT INTO asset(id, project_id, version_id, span_id, row_no, source_label, asset_tag, location,
+                   category, size_raw, height_raw, height_unit_raw, height_unit_source, height_mm, height_datum,
+                   height_datum_raw, height_datum_source, extra_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (aid, project_id, version_id, span_id, row_no, where, r["tag"], cell(rec, "location")[0],
                  cell(rec, "category")[0], cell(rec, "size")[0], h["raw"] if h else None,
                  h["unit_raw"] if h else None, unit_src, h["mm"] if h else None, r["datum"], r["datum_raw"],
                  r["datum_src"], dumps(rec["cells"])))
-            where = f"設備表第 {row_no} 列"
             if not r["tag"]:
                 stats["missing_tag"] += 1
                 add_issue(c, project_id, "ingest", "asset_missing_tag", "data_quality", "version", version_id,

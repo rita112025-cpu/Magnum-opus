@@ -10,12 +10,12 @@ from pathlib import Path
 from .base import ParseResult, ParserAdapter, Span  # noqa: F401
 from .csvp import CsvAdapter
 from .docx import DocxAdapter
-from .optional import DoclingAdapter, MarkItDownAdapter, OpenpyxlAdapter, PypdfAdapter
+from .optional import DoclingAdapter, IfcAdapter, MarkItDownAdapter, OpenpyxlAdapter, PypdfAdapter
 from .text import TextAdapter
 
 # Order matters: first available adapter for an extension wins.
 ADAPTERS: list = [TextAdapter(), CsvAdapter(), DocxAdapter(), DoclingAdapter(),
-                  PypdfAdapter(), OpenpyxlAdapter(), MarkItDownAdapter()]
+                  PypdfAdapter(), OpenpyxlAdapter(), IfcAdapter(), MarkItDownAdapter()]
 
 # Formats we explicitly do not parse in v1 (reported as unsupported, not "empty").
 KNOWN_UNSUPPORTED = {

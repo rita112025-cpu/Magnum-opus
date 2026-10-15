@@ -5,6 +5,7 @@ rem Magnum Opus - Engineering Change Impact Radar : setup (no administrator righ
 rem Usage: setup.bat              core only (Python standard library, nothing downloaded)
 rem        setup.bat --with-optional   also install optional parsers (pypdf, openpyxl) from PyPI
 rem        setup.bat --dev             optional parsers + test tools (pytest, playwright)
+rem        setup.bat --with-ifc        optional IFC adapter (ifcopenshell, ~50 MB, Python 3.12/3.13)
 
 set "PY="
 where py >nul 2>nul && set "PY=py -3"
@@ -31,6 +32,10 @@ if not exist ".venv\Scripts\python.exe" (
 
 if /I "%~1"=="--with-optional" (
   ".venv\Scripts\python.exe" -m pip install -r requirements-optional.txt
+  if errorlevel 1 goto :pipfail
+)
+if /I "%~1"=="--with-ifc" (
+  ".venv\Scripts\python.exe" -m pip install -r requirements-optional.txt -r requirements-ifc.txt
   if errorlevel 1 goto :pipfail
 )
 if /I "%~1"=="--dev" (

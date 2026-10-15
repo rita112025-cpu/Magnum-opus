@@ -56,6 +56,8 @@ def format_locator(span) -> str:
         return f"CSV 第 {span['csv_row']} 列（標題列為第 1 列）"
     if k == "xlsx_row":
         return f"工作表「{span['sheet']}」儲存格 {span['cell']}"
+    if k == "ifc_entity":
+        return f"IFC 實體 {span['entity_ref']}"
     if k == "markdown_block":
         return f"轉換後 Markdown 第 {span['line_start']}–{span['line_end']} 行（無原檔頁碼）"
     return k
@@ -74,7 +76,7 @@ def source_ref(c: sqlite3.Connection, span_id: str | None) -> dict | None:
         "sha256": row["sha256"], "doc_code": row["doc_code"], "revision": row["revision"], "doc_kind": row["doc_kind"],
         "parser": f"{row['parser_name']} {row['parser_version']}",
         "locator": {k: row[k] for k in ("locator_kind", "pdf_page", "printed_page", "paragraph", "line_start",
-                                        "line_end", "sheet", "cell", "csv_row", "timestamp")},
+                                        "line_end", "sheet", "cell", "csv_row", "timestamp", "entity_ref")},
         "bbox": loads(row["bbox_json"]) if row["bbox_json"] else None,
         "locator_text": format_locator(row), "text": row["text"],
     }
@@ -114,7 +116,7 @@ def impact_rows(c: sqlite3.Connection, pid: str, rs: ReviewState | None = None) 
                       "height_raw": a["height_raw"], "height_unit_raw": a["height_unit_raw"],
                       "height_unit_source": a["height_unit_source"], "height_mm": a["height_mm"],
                       "height_datum": a["height_datum"], "height_datum_source": a["height_datum_source"],
-                      "row_no": a["row_no"]},
+                      "row_no": a["row_no"], "source_label": a["source_label"]},
             "asset_source": source_ref(c, a["span_id"]),
             "link_type": imp["link_type"], "link_basis": imp["link_basis"],
             "evaluation": imp["evaluation"], "old_evaluation": imp["old_evaluation"],

@@ -137,6 +137,7 @@ CREATE TABLE IF NOT EXISTS asset (
     version_id TEXT NOT NULL,
     span_id TEXT NOT NULL,
     row_no INTEGER NOT NULL,
+    source_label TEXT NOT NULL,      -- human-readable locator, e.g. 設備表第 5 列 / IFC 實體 #12 ...
     asset_tag TEXT,
     location TEXT,
     category TEXT,

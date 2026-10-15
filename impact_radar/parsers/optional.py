@@ -227,6 +227,85 @@ class OpenpyxlAdapter:
             last = get_column_letter(max(1, len(cells)))
             spans.append(Span(text=",".join(cells), locator_kind="xlsx_row", sheet=title,
                               cell=f"A{idx}:{last}{idx}", csv_row=idx))
-            records.append({"csv_row": idx, "cells": rec})
+            records.append({"csv_row": idx, "cells": rec, "label": f"工作表「{title}」第 {idx} 列"})
         return ParseResult("parsed" if spans else "empty", self.name, ver, spans,
                            meta={"header": header, "records": records, "sheet": title, "ignored_sheets": other})
+
+
+class IfcAdapter:
+    """IFC equipment export via IfcOpenShell (LGPL-3.0-or-later, optional, not bundled).
+
+    Produces a table like a CSV export so the same column mapping applies:
+    fixed columns GlobalId / Tag / Name / IfcClass / ObjectType / Storey, plus one
+    column per property "PsetName.PropName" from property sets attached directly
+    to the element (type-inherited psets are not read in v1).
+
+    A "<column>__unit" column is emitted only when the property value is a typed
+    IfcLengthMeasure without its own unit and the project length unit is exactly
+    m / cm / mm. Untyped numbers (e.g. IfcReal) get no unit. No geometry is read;
+    height datums are never inferred from IFC and must come from a column or an
+    explicit user declaration. Locator: IFC entity "#<step id> <GlobalId>".
+    """
+
+    name = "ifcopenshell"
+    extensions = (".ifc",)
+    optional = True
+    isolated = True
+
+    def version(self) -> str:
+        return f"ifcopenshell-{_pkg_version('ifcopenshell')}"
+
+    def available(self) -> tuple[bool, str]:
+        if _disabled("ifcopenshell"):
+            return False, "已由 IMPACT_RADAR_DISABLE_OPTIONAL 停用"
+        if importlib.util.find_spec("ifcopenshell") is None:
+            return False, "未安裝 ifcopenshell（選配，LGPL-3.0）"
+        return True, "可用（僅讀屬性，不讀幾何）"
+
+    def parse(self, path: str) -> ParseResult:
+        import ifcopenshell
+        import ifcopenshell.util.element as ue
+        import ifcopenshell.util.unit as uu
+
+        ver = self.version()
+        try:
+            f = ifcopenshell.open(path)
+            scale = uu.calculate_unit_scale(f)
+        except Exception as exc:
+            return ParseResult("failed", self.name, ver, error=f"IFC 無法開啟：{type(exc).__name__}: {str(exc)[:200]}")
+        unit = {1.0: "m", 0.01: "cm", 0.001: "mm"}.get(round(scale, 9))
+        fixed = ["GlobalId", "Tag", "Name", "IfcClass", "ObjectType", "Storey"]
+        rows, pset_cols = [], set()
+        for el in f.by_type("IfcElement"):
+            container = ue.get_container(el)
+            cells = {"GlobalId": el.GlobalId, "Tag": getattr(el, "Tag", None) or "", "Name": el.Name or "",
+                     "IfcClass": el.is_a(), "ObjectType": getattr(el, "ObjectType", None) or "",
+                     "Storey": (container.Name if container is not None else "") or ""}
+            for rel in getattr(el, "IsDefinedBy", []) or []:
+                if not rel.is_a("IfcRelDefinesByProperties"):
+                    continue
+                pdef = rel.RelatingPropertyDefinition
+                if not pdef.is_a("IfcPropertySet"):
+                    continue
+                for prop in pdef.HasProperties or []:
+                    if not prop.is_a("IfcPropertySingleValue") or prop.NominalValue is None:
+                        continue
+                    col = f"{pdef.Name}.{prop.Name}"
+                    cells[col] = str(prop.NominalValue.wrappedValue)
+                    pset_cols.add(col)
+                    if prop.NominalValue.is_a("IfcLengthMeasure") and prop.Unit is None and unit:
+                        cells[col + "__unit"] = unit
+                        pset_cols.add(col + "__unit")
+            rows.append((el.id(), el.GlobalId, cells))
+        if not rows:
+            return ParseResult("empty", self.name, ver, meta={"note": "IFC 中沒有 IfcElement"})
+        header = fixed + sorted(pset_cols)
+        spans, records = [], []
+        for n, (sid, gid, cells) in enumerate(rows, start=2):
+            rec = {h: cells.get(h, "") for h in header}
+            ref = f"#{sid} {gid}"
+            spans.append(Span(text=" | ".join(f"{h}={rec[h]}" for h in header if rec[h]),
+                              locator_kind="ifc_entity", csv_row=n, entity_ref=ref))
+            records.append({"csv_row": n, "cells": rec, "label": f"IFC 實體 {ref}"})
+        return ParseResult("parsed", self.name, ver, spans,
+                           meta={"header": header, "records": records, "project_length_unit": unit or f"scale={scale}"})
