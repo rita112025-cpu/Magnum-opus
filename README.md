@@ -15,7 +15,7 @@
 - 服務只綁定 `127.0.0.1`；不上傳資料、不含遙測、不自動下載模型。
 - 原始檔案只讀取，並**複製**到專案資料目錄（不搬移、不修改）；輸出集中在資料目錄。
 
-> 【未驗證】本專案的自動化測試是在 Linux（Python 3.13.16）上執行，**尚未在 Windows 實測**。`setup.bat`／`start.bat` 未在 Windows 上執行過。
+> 【部分驗證】自動化測試在 Linux（Python 3.13.16）與 Windows 11（Python 3.12.10，56 passed／3 skipped）上執行過；核心示範與環境檢查也已在 Windows 通過。`setup.bat`／`start.bat` 的互動流程、Chromium UI 測試與 ifcopenshell 測試尚未在 Windows 驗證。詳見 `docs/acceptance-report.md`。
 
 ## 快速開始（Windows）
 

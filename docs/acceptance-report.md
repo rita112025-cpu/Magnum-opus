@@ -3,9 +3,25 @@
 - 執行日期：2026-10-15（UTC）
 - 執行環境：Linux 6.18（雲端容器）、Python 3.13.16、SQLite 3.45.1、Chromium（Playwright 1.56.0 對應版本）
 - 資料：全部使用 `samples/synthetic/` 與測試中臨時產生的**合成資料**
-- **Windows：未實測。** `setup.bat`／`start.bat` 從未在 Windows 執行過，因此不宣稱 Windows 驗證通過。
+- **Windows：部分實測（見下節）。** 核心環境檢查、venv 建立、示範工作與測試已在 Windows 執行；`setup.bat`／`start.bat` 的完整流程（含 `pause`）與瀏覽器 UI 測試尚未以互動方式跑過。
 
-## 實際指令與結果
+## Windows 實測（Windows 11 Home 10.0.26300，Python 3.12.10）
+
+| # | 步驟 | 結果 |
+|---|---|---|
+| W1 | `python tools\win_check.py` | 通過：SQLite 3.49.1，FTS5 trigram 可用；Python 3.12.10 |
+| W2 | 建立 `.venv` 並執行 `python -m impact_radar status`（核心，未下載套件） | 通過；builtin-text／csv／docx 為 OK，pypdf、openpyxl、ifcopenshell、markitdown、docling 為未安裝（預期） |
+| W3 | `python -m impact_radar demo` | 工作 succeeded；配對 1、條文變更 11、影響候選 10（與 Linux 結果相同） |
+| W4 | `pip install -r requirements-dev.txt`（經使用者同意） | 成功：pytest 8.4.2、playwright 1.56.0、pypdf 6.17.0、openpyxl 3.1.5 |
+| W5 | `pytest -q -p no:cacheprovider` | **56 passed, 3 skipped** |
+
+跳過的 3 項原因：
+- `tests/test_ifc.py`：未安裝 ifcopenshell（選配，需 Python 3.12/3.13，約 50 MB；未安裝）。
+- `tests/test_ui.py` 2 項：Playwright Chromium 瀏覽器未下載（依 `docs/maintenance.md` 屬另外一個明確步驟）。
+
+尚未在 Windows 驗證：`setup.bat`／`start.bat` 的互動流程與 `pause`、Chromium UI 測試、ifcopenshell 相關測試、Python 3.11。
+
+## 實際指令與結果（Linux）
 
 | # | 指令 | 環境 | 結果 |
 |---|---|---|---|
