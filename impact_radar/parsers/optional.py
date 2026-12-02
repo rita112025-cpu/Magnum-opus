@@ -20,10 +20,10 @@ def _disabled(name: str) -> bool:
 
 
 def _pkg_version(dist: str) -> str:
+    from importlib.metadata import PackageNotFoundError, version
     try:
-        from importlib.metadata import version
         return version(dist)
-    except Exception:
+    except PackageNotFoundError:
         return "unknown"
 
 

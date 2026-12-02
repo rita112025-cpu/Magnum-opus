@@ -135,8 +135,8 @@ def cmd_serve(args) -> int:
     if not args.no_browser:
         try:
             webbrowser.open(addr)
-        except Exception:
-            pass
+        except Exception as exc:
+            print(f"無法自動開啟瀏覽器（{type(exc).__name__}），請手動開啟 {addr}", file=sys.stderr)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
