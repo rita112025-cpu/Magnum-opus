@@ -1,0 +1,5 @@
+# Optional parsers (pure-Python wheels; verified downloadable for win_amd64, CPython 3.11-3.13).
+# Install: setup.bat --with-optional
+pypdf==6.17.0          # BSD-3-Clause; PDF text with physical page index
+openpyxl==3.1.5        # MIT; XLSX equipment tables with sheet/cell locators
+et_xmlfile==2.0.0      # MIT; dependency of openpyxl

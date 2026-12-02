@@ -1,0 +1,2 @@
+# Core runtime: Python standard library only (no third-party packages required).
+# Optional parsers: requirements-optional.txt   Dev/test: requirements-dev.txt
