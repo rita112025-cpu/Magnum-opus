@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ids xmlns="http://standards.buildingsmart.org/IDS" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://standards.buildingsmart.org/IDS http://standards.buildingsmart.org/IDS/1.0/ids.xsd">
+  <info>
+    <title>【合成】MEP 必填資訊示範規則</title>
+    <description>示範用，不是任何專案或業主的要求。</description>
+  </info>
+  <specifications>
+    <specification name="風管、管段、線架必須有編號 Tag" ifcVersion="IFC4 IFC4X3_ADD2">
+      <applicability minOccurs="0" maxOccurs="unbounded">
+        <entity><name><xs:restriction base="xs:string"><xs:enumeration value="IFCDUCTSEGMENT"/><xs:enumeration value="IFCPIPESEGMENT"/><xs:enumeration value="IFCCABLECARRIERSEGMENT"/></xs:restriction></name></entity>
+      </applicability>
+      <requirements>
+        <attribute cardinality="required"><name><simpleValue>Tag</simpleValue></name></attribute>
+      </requirements>
+    </specification>
+    <specification name="風管、管段、線架必須有系統代碼 SYN_MEP.SystemCode" ifcVersion="IFC4 IFC4X3_ADD2">
+      <applicability minOccurs="0" maxOccurs="unbounded">
+        <entity><name><xs:restriction base="xs:string"><xs:enumeration value="IFCDUCTSEGMENT"/><xs:enumeration value="IFCPIPESEGMENT"/><xs:enumeration value="IFCCABLECARRIERSEGMENT"/></xs:restriction></name></entity>
+      </applicability>
+      <requirements>
+        <property cardinality="required" dataType="IFCLABEL"><propertySet><simpleValue>SYN_MEP</simpleValue></propertySet><baseName><simpleValue>SystemCode</simpleValue></baseName></property>
+      </requirements>
+    </specification>
+  </specifications>
+</ids>
