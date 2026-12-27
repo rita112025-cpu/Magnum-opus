@@ -3,16 +3,31 @@ on: push
 jobs:
   setup-diag:
     runs-on: windows-latest
+    defaults: {run: {shell: cmd}}
     steps:
       - uses: actions/checkout@v4
+        with: {path: 測試}
+      - uses: actions/checkout@v4
+        with: {path: ascii folder}
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - run: pip install -q -r requirements-ifc.txt
-      - run: pip install -q --no-deps -r requirements-ifccheck.txt
-      - run: python tools/_diag.py
-      - shell: cmd
+      - working-directory: 測試
+        run: call setup.bat --with-ifccheck < nul > nul
+      - working-directory: ascii folder
+        run: call setup.bat --with-ifccheck < nul > nul
+      - name: Run python tools/ A
+        if: always()
+        working-directory: 測試
         run: |
-          python -X faulthandler -m ifc_check samples\synthetic_ifc\exercise.ifc --out data\r1
+          .venv\Scripts\python tools\_diag.py
+          .venv\Scripts\python -X faulthandler -m ifc_check samples\synthetic_ifc\exercise.ifc --out data\r1
           echo errorlevel %errorlevel%
-          dir data\r1
+          exit /b 0
+      - name: Run python tools/ B
+        if: always()
+        working-directory: ascii folder
+        run: |
+          .venv\Scripts\python tools\_diag.py
+          .venv\Scripts\python -X faulthandler -m ifc_check samples\synthetic_ifc\exercise.ifc --out data\r1
+          echo errorlevel %errorlevel%
           exit /b 0

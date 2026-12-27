@@ -1,17 +1,16 @@
-import os, subprocess, sys, itertools
-from pathlib import Path
-T = Path(os.environ["RUNNER_TEMP"]); n = 0
-def go(label, args, env=None, cwd="."):
-    global n; n += 1
-    e = {**os.environ, "PYTHONPATH": os.getcwd(), **(env or {})}
-    a = [x.replace("OUT", str(T / f"o{n}")) for x in args]
-    r = subprocess.run([sys.executable, "-X", "faulthandler", *a], capture_output=True, env=e, cwd=cwd)
-    print(label, "rc", hex(r.returncode & 0xffffffff), "out", ascii(r.stdout[:160]), "err", ascii(r.stderr[-1500:]), flush=True)
-S = "samples/synthetic_ifc/"
-for i in range(3):
-    go(f"plain{i}", ["-m", "ifc_check", S + "exercise.ifc", "--out", "OUT"])
-go("cp950", ["-m", "ifc_check", S + "exercise.ifc", "--out", "OUT"], {"PYTHONIOENCODING": "cp950"})
-go("fixed", ["-m", "ifc_check", S + "exercise_fixed.ifc", "--out", "OUT"])
-go("import", ["-c", "import ifc_check.engine, ifc_check.report; print('ok')"])
-go("run", ["-u", "-c", "from ifc_check import engine; r=engine.run('samples/synthetic_ifc/exercise.ifc','ifc_check/rules/synthetic_mep.ids'); print(r['status'], flush=True)"])
-go("run_exit", ["-u", "-c", "from ifc_check import engine; import os; r=engine.run('samples/synthetic_ifc/exercise.ifc','ifc_check/rules/synthetic_mep.ids'); print(r['status'], flush=True); os._exit(0)"])
+import subprocess, sys
+M = "'samples/synthetic_ifc/exercise.ifc'"
+CASES = {
+ "numpy": "import numpy", "shapely": "import shapely", "wrapper": "import ifcopenshell.ifcopenshell_wrapper",
+ "open": f"import ifcopenshell; ifcopenshell.open({M})",
+ "geom_import": "import ifcopenshell.geom",
+ "ids_import": "import ifctester.ids", "schema": "from ifctester import ids; ids.get_schema()",
+ "ids_open": "from ifctester import ids; ids.open('ifc_check/rules/synthetic_mep.ids', validate=True)",
+ "clash": f"from ifc_check import engine; from pathlib import Path; engine.run_ifcclash(Path({M}))",
+ "clash_abs": f"from ifc_check import engine; from pathlib import Path; engine.run_ifcclash(Path({M}).resolve())",
+ "run": f"from ifc_check import engine; engine.run({M},'ifc_check/rules/synthetic_mep.ids')",
+}
+print(ascii(sys.executable))
+for n, c in CASES.items():
+    r = subprocess.run([sys.executable, "-X", "faulthandler", "-c", c + "\nprint('done', flush=True)"], capture_output=True)
+    print(n, "rc", hex(r.returncode & 0xffffffff), ascii(r.stdout[-100:]), ascii(r.stderr[-1200:]), flush=True)
