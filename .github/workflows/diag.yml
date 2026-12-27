@@ -10,4 +10,9 @@ jobs:
       - run: pip install -q -r requirements-ifc.txt
       - run: pip install -q --no-deps -r requirements-ifccheck.txt
       - run: python tools/_diag.py
-        env: {PYTHONPATH: .}
+      - shell: cmd
+        run: |
+          python -X faulthandler -m ifc_check samples\synthetic_ifc\exercise.ifc --out data\r1
+          echo errorlevel %errorlevel%
+          dir data\r1
+          exit /b 0
