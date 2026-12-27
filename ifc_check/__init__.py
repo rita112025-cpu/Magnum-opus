@@ -20,10 +20,16 @@ def install_path_problem(path: str | None = None, encoding: str = "mbcs") -> str
         if spec is None or not spec.origin:
             return ""
         path = spec.origin
-    try:
-        path.encode(encoding, "strict")
-    except UnicodeEncodeError as exc:
-        bad = path[exc.start:exc.end]
+    def encodable(ch: str) -> bool:
+        try:
+            ch.encode(encoding, "strict")
+            return True
+        except UnicodeEncodeError:
+            return False
+
+    # Per character, because the mbcs codec does not report where the error is.
+    bad = "".join(dict.fromkeys(ch for ch in path if not encodable(ch)))
+    if bad:
         return (f"資料夾路徑含有此電腦系統字碼頁無法表示的字元「{bad}」，ifcopenshell 會因此崩潰。"
                 f"請把整個專案資料夾放到只含英文與數字的路徑（例如 C:\\tools\\Magnum-opus）再重新執行 setup.bat。"
                 f"目前位置：{path}")
