@@ -86,4 +86,5 @@ python -m impact_radar serve [--port 8765] [--no-browser]
 - `docs/data-model.md`：資料結構、狀態與判定規則
 - `docs/adapter-contract.md`：解析器、欄位對應、LLM 的契約
 - `docs/maintenance.md`：維護、流程圖、已知限制
+- `docs/ifc-check.md`：IFC 送審前自檢（獨立指令 `python -m ifc_check`）
 - `docs/acceptance-report.md`：驗收報告（實際指令與結果）

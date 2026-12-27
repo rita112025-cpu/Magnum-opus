@@ -6,6 +6,7 @@ rem Usage: setup.bat              core only (Python standard library, nothing do
 rem        setup.bat --with-optional   also install optional parsers (pypdf, openpyxl) from PyPI
 rem        setup.bat --dev             optional parsers + test tools (pytest, playwright)
 rem        setup.bat --with-ifc        optional IFC adapter (ifcopenshell, ~50 MB, Python 3.12/3.13)
+rem        setup.bat --with-ifccheck   IFC self-check (ifc_check): --with-ifc plus ifcclash and ifctester
 
 set "PY="
 where py >nul 2>nul && set "PY=py -3"
@@ -36,6 +37,12 @@ if /I "%~1"=="--with-optional" (
 )
 if /I "%~1"=="--with-ifc" (
   ".venv\Scripts\python.exe" -m pip install -r requirements-optional.txt -r requirements-ifc.txt
+  if errorlevel 1 goto :pipfail
+)
+if /I "%~1"=="--with-ifccheck" (
+  ".venv\Scripts\python.exe" -m pip install -r requirements-optional.txt -r requirements-ifc.txt
+  if errorlevel 1 goto :pipfail
+  ".venv\Scripts\python.exe" -m pip install --no-deps -r requirements-ifccheck.txt
   if errorlevel 1 goto :pipfail
 )
 if /I "%~1"=="--dev" (
