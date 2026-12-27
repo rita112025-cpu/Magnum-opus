@@ -21,6 +21,7 @@ th{background:#eaeef2}.card{background:#fff;border:1px solid #d0d7de;border-radi
 pre.src{white-space:pre-wrap;background:#f6f8fa;border-left:3px solid #0969da;padding:6px 10px;margin:4px 0}
 .muted{color:#57606a;font-size:13px}.flash{background:#ddf4ff;border:1px solid #54aeff;padding:8px;margin-bottom:12px}
 .err{background:#ffebe9;border:1px solid #cf222e;padding:8px;margin-bottom:12px}
+b.err{display:inline-block;padding:1px 8px;margin:0 4px}
 form.inline{display:inline}input[type=text],textarea,select{font:inherit;padding:4px;border:1px solid #d0d7de;border-radius:4px}
 textarea{width:100%}button{font:inherit;padding:3px 10px;border-radius:6px;border:1px solid #d0d7de;background:#f6f8fa;cursor:pointer}
 button.primary{background:#1f883d;color:#fff;border-color:#1a7f37}button.danger{color:#cf222e}

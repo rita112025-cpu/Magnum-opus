@@ -11,6 +11,8 @@ from pathlib import Path
 from .analysis import recompute
 from .app import App, InputError
 from .jobs import Runner
+from .parsers import is_supported_format
+from .report import completeness_note
 
 
 def _step_ingest(app: App, ctx, job, params, item):
@@ -21,11 +23,17 @@ def _step_ingest(app: App, ctx, job, params, item):
            "file": Path(spec["path"]).name}
     if res.parse_status == "failed":
         out.update(failed=True, error=f"解析失敗：{res.error}")
+    elif res.parse_status == "unsupported" and is_supported_format(out["file"]):
+        out.update(failed=True, error=f"未讀取「{out['file']}」：{res.error}")
     return out
 
 
 def _step_analyze(app: App, ctx, job, params, item):
-    return recompute(app, job["project_id"])
+    out = recompute(app, job["project_id"])
+    note = completeness_note(app.db._conn(), job["project_id"])
+    if note:
+        out["note"] = note
+    return out
 
 
 def _step_export(app: App, ctx, job, params, item):

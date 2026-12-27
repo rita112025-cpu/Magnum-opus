@@ -10,7 +10,8 @@ was interrupted after its data commit but before being marked done is safe.
 - cancel: `cancel_requested` flag, checked between items.
 - retries: bounded (`max_retries`) for transient errors (OSError, sqlite busy).
 - one failing item never aborts the remaining items; job ends `partial`.
-- resume: failed / pending items are retried; done items are skipped.
+- resume: failed / pending items are retried; done items are skipped, except that
+  analysis and export run again when a file is (re)imported, because they depend on it.
 """
 from __future__ import annotations
 
@@ -96,7 +97,7 @@ class Runner:
             c.execute("UPDATE job_step SET status='pending' WHERE status='running'")
         return ids
 
-    def resume(self, job_id: str, crash_after: int | None = None) -> str:
+    def requeue(self, job_id: str) -> None:
         with self.app.db.connect() as c:
             job = c.execute("SELECT * FROM job WHERE id=?", (job_id,)).fetchone()
             if job is None:
@@ -105,8 +106,15 @@ class Runner:
                 raise InputError("工作執行中")
             c.execute("UPDATE job_step SET status='pending', attempts=0, error=NULL WHERE job_id=? AND status IN ('failed','running')",
                       (job_id,))
+            c.execute("""UPDATE job_step SET status='pending', attempts=0, error=NULL, outcome=NULL
+                         WHERE job_id=? AND step IN ('analyze','export') AND EXISTS
+                         (SELECT 1 FROM job_step s WHERE s.job_id=job_step.job_id AND s.step='ingest' AND s.status='pending')""",
+                      (job_id,))
             c.execute("UPDATE job SET status='queued', cancel_requested=0, error=NULL, finished_at=NULL WHERE id=?",
                       (job_id,))
+
+    def resume(self, job_id: str, crash_after: int | None = None) -> str:
+        self.requeue(job_id)
         return self.run(job_id, crash_after=crash_after)
 
     # ---------------------------------------------------------- execution

@@ -19,6 +19,11 @@ def _disabled(name: str) -> bool:
     return v == "all" or name in {x.strip() for x in v.split(",") if x.strip()}
 
 
+def missing_package(adapter) -> bool:
+    """The adapter's package (same name as the adapter) is not installed, and it is not switched off either."""
+    return not _disabled(adapter.name) and importlib.util.find_spec(adapter.name) is None
+
+
 def _pkg_version(dist: str) -> str:
     from importlib.metadata import PackageNotFoundError, version
     try:
@@ -37,6 +42,7 @@ class PypdfAdapter:
     """
 
     name = "pypdf"
+    install_command = "setup.bat --with-optional"
     extensions = (".pdf",)
     optional = True
     isolated = True
@@ -87,6 +93,7 @@ class MarkItDownAdapter:
     """
 
     name = "markitdown"
+    install_command = '.venv\\Scripts\\python -m pip install "markitdown[pptx]"'
     extensions = (".pptx", ".xlsx", ".html", ".htm", ".epub")
     optional = True
     isolated = True
@@ -185,6 +192,7 @@ class OpenpyxlAdapter:
     """
 
     name = "openpyxl"
+    install_command = "setup.bat --with-optional"
     extensions = (".xlsx",)
     optional = True
     isolated = True
@@ -248,6 +256,7 @@ class IfcAdapter:
     """
 
     name = "ifcopenshell"
+    install_command = "setup.bat --with-ifc"
     extensions = (".ifc",)
     optional = True
     isolated = True
@@ -265,8 +274,8 @@ class IfcAdapter:
     def install_problem(self) -> str:
         """Why the installed package cannot work here, or "".
 
-        Kept apart from available(): an unavailable adapter makes the file "unsupported",
-        which neither marks the job as partial nor is retried on the next import.
+        Kept apart from available(): the package is installed, so the advice to install it
+        that comes with an unavailable adapter would be wrong.
         """
         from ifc_check import install_path_problem  # light module: does not import ifcopenshell
         return install_path_problem()
