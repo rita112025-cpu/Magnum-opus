@@ -51,7 +51,7 @@ stateDiagram-v2
     [*] --> queued
     queued --> running
     running --> succeeded
-    running --> partial: 有單一檔案失敗
+    running --> partial: 有單一檔案失敗或缺選配套件
     running --> failed: 分析步驟失敗
     running --> cancelled: 使用者取消
     running --> timed_out: 超過時限
@@ -63,7 +63,8 @@ stateDiagram-v2
     interrupted --> queued: 續跑
 ```
 
-- 續跑只執行未完成（pending／failed）的步驟；已完成步驟不重跑。
+- 續跑只執行未完成（pending／failed）的步驟；已完成步驟不重跑。例外：有檔案要重新匯入時，分析與匯出會重跑，否則結果不含補上的檔案。
+- 「有 N 個檔案未讀取，結果不完整」的 N（`report.unread_files()`）：專案中解析失敗或不支援的檔案，加上最近一次匯入工作中未能匯入的檔案（例如找不到檔案）。
 - 暫時性錯誤（OSError、SQLite busy、TimeoutError）最多重試 `max_retries` 次（預設 2）。
 - 取消與逾時於步驟之間檢查；選配解析子程序會拿到剩餘時間作為逾時。
 - 限制：`recover_interrupted()` 於服務或 CLI 啟動時，把所有 `running` 工作標為 interrupted。假設同一資料目錄同時只有一個程式在執行工作；若同時開啟 CLI 與網頁服務執行工作，可能誤標。

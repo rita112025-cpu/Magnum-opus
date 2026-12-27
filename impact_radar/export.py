@@ -40,6 +40,8 @@ def write_csv(report: dict, path: Path) -> Path:
         w.writerow(CSV_COLUMNS)
         for i in report["impacts"]:
             w.writerow([_csv_safe(x) for x in impact_flat(i)])
+        if report["completeness_note"]:  # last row, so that the header stays the first row
+            w.writerow([f"共 {len(report['impacts'])} 筆；{report['completeness_note']}"])
     return path
 
 
@@ -68,6 +70,9 @@ def write_md(report: dict, path: Path) -> Path:
         if ch["new_source"]:
             L.append(f"  - 新：{_md(short_ref(ch['new_source']))}　原文：{_md(ch['new_source']['text'])}")
     L += ["", "## 受影響設備候選", ""]
+    if report["completeness_note"]:
+        L += [f"共 {len(report['impacts'])} 筆。**{report['completeness_note']}**：", ""]
+        L += [f"- {_md(u['file'])}：{_md(u['reason'])}" for u in report["unread_files"]] + [""]
     for i in report["impacts"]:
         a = i["asset"]
         L += [f"### {_md(i['clause_id'])} × {_md(a['tag'] or '（無編號）')}　{EVAL_LABEL[i['evaluation']]}　［{REVIEW_LABEL[i['review_status']]}］",
@@ -112,6 +117,10 @@ def write_html(report: dict, path: Path) -> Path:
     issues = "".join(f"<li>[{'已處理' if s['status'] == 'resolved' else '未處理'}] {e(s['message'])}"
                      + "".join(f"<br><small>{e(ROLE_LABEL.get(x['role'], x['role']))}：{e(short_ref(x['source']))}｜{e(x['source']['text'])}</small>"
                                for x in s["evidence"] if x["source"]) + "</li>" for s in report["issues"])
+    unread = ""
+    if report["completeness_note"]:
+        unread = (f'<div class="note"><b>{e(report["completeness_note"])}</b><ul>'
+                  + "".join(f"<li>{e(u['file'])}：{e(str(u['reason']))}</li>" for u in report["unread_files"]) + "</ul></div>")
     doc = f"""<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 <title>工程變更影響報告｜{e(report['project']['name'])}</title>
 <style>body{{font-family:"Microsoft JhengHei","Noto Sans TC",sans-serif;margin:24px;color:#222}}
@@ -120,7 +129,7 @@ th{{background:#eee}}.note{{background:#fff7d6;padding:8px;border:1px solid #e0c
 <h1>工程變更影響報告｜{e(report['project']['name'])}</h1>
 <p class="note">{e(report['note'])}</p>
 <p>產生工具：{e(report['tool'])}；產生時間（UTC）：{e(report['generated_at'])}</p>
-<h2>受影響設備候選（{len(report['impacts'])}）</h2>
+<h2>受影響設備候選（{len(report['impacts'])}）</h2>{unread}
 <table><tr><th>條號</th><th>變更內容</th><th>舊版來源</th><th>新版來源</th><th>設備</th><th>關聯依據</th><th>判定</th>
 <th>缺少資料</th><th>建議確認事項</th><th>確認狀態</th></tr>{''.join(rows)}</table>
 <h2>衝突與缺證據（{len(report['issues'])}）</h2><ul>{issues}</ul>

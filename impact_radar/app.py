@@ -13,7 +13,7 @@ from .db import Database, dumps, now_iso
 from .extract import doc_metadata, extract_meeting, extract_requirements
 from .ids import make_id, sha256_file
 from .logging_setup import setup_logging
-from .parsers import ParseResult, parse_file
+from .parsers import ParseResult, is_supported_format, parse_file
 
 log = logging.getLogger("impact_radar")
 
@@ -78,7 +78,8 @@ class App:
         sha = sha256_file(src)
         vid = make_id("ver", project_id, sha)
         existing = self.db.one("SELECT * FROM document_version WHERE id=?", (vid,))
-        if existing and existing["parse_status"] in ("parsed", "empty", "unsupported"):
+        final = ("parsed", "empty") if is_supported_format(src.name) else ("parsed", "empty", "unsupported")
+        if existing and existing["parse_status"] in final:
             if kind == "asset_table" and mapping and not self.db.one(
                     "SELECT 1 FROM asset_mapping WHERE version_id=?", (vid,)):
                 from .assets import apply_mapping
@@ -150,8 +151,10 @@ class App:
             c.execute("INSERT INTO span_fts(text, span_id, version_id, project_id) VALUES (?,?,?,?)",
                       (s["text"], s["id"], vid, project_id))
         if result.status in ("failed", "unsupported"):
+            what = ("解析失敗" if result.status == "failed" else
+                    f"未讀取「{src.name}」" if is_supported_format(src.name) else "不支援的格式")
             add_issue(c, project_id, "ingest", f"parse_{result.status}", "parse", "version", vid,
-                      ("解析失敗" if result.status == "failed" else "不支援的格式") + f"：{result.error}",
+                      f"{what}：{result.error}",
                       {"parser": result.parser_name, "file": src.name})
             return
         if result.status == "empty":

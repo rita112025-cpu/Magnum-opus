@@ -19,7 +19,9 @@
 - `parsed`：產生了 spans
 - `empty`：成功讀取但沒有文字。這是「缺少資料」，不是失敗
 - `failed`：解析器例外、崩潰或逾時。這是「解析失敗」，不可當成沒有資料
-- `unsupported`：沒有可用的 adapter（registry 判定）
+- `unsupported`：沒有可用的 adapter（registry 判定）。依副檔名分兩種情況（`is_supported_format()`，不看錯誤訊息，因此也適用舊資料）：
+  - 有 adapter 支援此格式、只是目前不可用（缺套件或被停用）：該檔案的步驟為 failed、工作為 partial，訊息列出檔名、缺少的套件與安裝指令（adapter 的 `install_command`）；重新匯入同一檔案會重新解析。
+  - 沒有任何 adapter 支援（例如 .dwg、.rvt）：步驟為 done；重新匯入視為重複檔案，不重新解析。
 
 adapter 可另外提供 `install_problem()`：套件已安裝但在此環境無法運作時回傳原因（例如 ifcopenshell 的安裝路徑含有系統字碼頁無法表示的字元）。狀態頁會顯示為不可用；匯入時回報 `failed` 而非 `unsupported`，讓工作標為 partial，排除問題後可重新匯入。
 

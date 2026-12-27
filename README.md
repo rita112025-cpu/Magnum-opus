@@ -73,11 +73,11 @@ python -m impact_radar serve [--port 8765] [--no-browser]
 
 | 元件 | 用途 | 未安裝／未啟動時 |
 |---|---|---|
-| pypdf | PDF（實體頁、/PageLabels 印刷頁碼） | PDF 回報為「不支援」並附原因 |
+| pypdf | PDF（實體頁、/PageLabels 印刷頁碼） | 工作為「部分完成」，列出缺少的套件與安裝指令；補裝後重新匯入同一檔案即可 |
 | openpyxl | XLSX 設備表 | 同上 |
 | ifcopenshell | IFC 設備屬性 | 同上 |
 | docling | PDF 版面與座標（需自行準備本機模型目錄 `IMPACT_RADAR_DOCLING_ARTIFACTS`） | 預設停用 |
-| markitdown | PPTX／HTML 等的後備轉換（無頁碼） | 同上 |
+| markitdown | PPTX／HTML 等的後備轉換（無頁碼） | 匯入這些格式時同 pypdf |
 | Ollama | 本機 LLM，只產生條文**候選**（位址 `IMPACT_RADAR_OLLAMA_URL`，限 loopback） | 首頁顯示降級原因；核心功能不受影響 |
 
 ## 文件

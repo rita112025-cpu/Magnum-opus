@@ -9,10 +9,11 @@ from pathlib import Path
 
 from .base import ParseResult, ParserAdapter, Span  # noqa: F401  (re-exported)
 
-__all__ = ["ParseResult", "ParserAdapter", "Span", "ADAPTERS", "adapter_status", "choose_adapter", "get_adapter", "parse_file"]
+__all__ = ["ParseResult", "ParserAdapter", "Span", "ADAPTERS", "adapter_status", "choose_adapter", "get_adapter",
+           "is_supported_format", "parse_file"]
 from .csvp import CsvAdapter
 from .docx import DocxAdapter
-from .optional import DoclingAdapter, IfcAdapter, MarkItDownAdapter, OpenpyxlAdapter, PypdfAdapter
+from .optional import DoclingAdapter, IfcAdapter, MarkItDownAdapter, OpenpyxlAdapter, PypdfAdapter, missing_package
 from .text import TextAdapter
 
 # Order matters: first available adapter for an extension wins.
@@ -36,6 +37,16 @@ def get_adapter(name: str):
     raise KeyError(name)
 
 
+def is_supported_format(path: str) -> bool:
+    """Some adapter can read this format, whether or not its package is installed here.
+
+    "unsupported" for such a file means "not read yet"; for any other file it is final.
+    Decided from the extension, so it also holds for rows stored by earlier versions.
+    """
+    ext = Path(path).suffix.lower()
+    return ext not in KNOWN_UNSUPPORTED and any(ext in a.extensions for a in ADAPTERS)
+
+
 def adapter_status() -> list[dict]:
     out = []
     for a in ADAPTERS:
@@ -50,15 +61,20 @@ def adapter_status() -> list[dict]:
 
 def choose_adapter(path: str):
     ext = Path(path).suffix.lower()
-    reasons = []
+    reasons, install = [], None
     for a in ADAPTERS:
         if ext in a.extensions:
             ok, reason = a.available()
             if ok:
                 return a, None
             reasons.append(f"{a.name}：{reason}")
+            if install is None and hasattr(a, "install_command") and missing_package(a):
+                install = (f"缺少套件 {a.name}。請在專案資料夾執行「{a.install_command}」，"
+                           "安裝後重新匯入同一個檔案")
     if ext in KNOWN_UNSUPPORTED:
         return None, KNOWN_UNSUPPORTED[ext]
+    if install:
+        return None, install
     if reasons:
         return None, "可解析此格式的選配解析器不可用：" + "；".join(reasons)
     return None, f"不支援的檔案格式：{ext or '（無副檔名）'}"

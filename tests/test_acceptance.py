@@ -236,7 +236,7 @@ def test_11_core_without_optional(app, runner, monkeypatch, tmp_path):
     assert all(not a["available"] for a in adapter_status() if a["optional"])
     pid, _, status = run_pipeline(app, runner, "no-optional",
                                   sample_inputs() + [{"path": str(FIXTURES / "synthetic_req_2pages.pdf"), "kind": "requirement"}])
-    assert status == "succeeded"
+    assert status == "partial"
     pdf = app.db.one("SELECT * FROM document_version WHERE project_id=? AND original_name LIKE '%.pdf'", (pid,))
     assert pdf["parse_status"] == "unsupported" and "選配解析器不可用" in pdf["parse_error"]
     rep = build_report(app, pid)

@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import sqlite3
+from pathlib import Path
 
 from . import __version__
 from .analysis import effective_requirement_status, open_conflict_requirements, pair_effective_status
 from .db import loads, now_iso
+from .parsers import is_supported_format
 from .review import ReviewState
 from .units import DATUM_LABELS
 
@@ -36,6 +38,42 @@ APPLIC_LABEL = {"applies": "條文載明適用", "not_applicable": "條文載明
 
 SYNTHETIC_NOTE = ("本報告由規則式比對產生之「影響候選」，未經人工確認的項目不構成工程結論；"
                   "幾何碰撞與施工可行性不在本工具判定範圍。")
+
+
+def parse_label(status: str, file_name: str) -> str:
+    if status == "unsupported" and is_supported_format(file_name):
+        return "未讀取（解析器不可用）"
+    return PARSE_LABEL.get(status)
+
+
+def unread_files(c: sqlite3.Connection, pid: str) -> list[dict]:
+    """Files whose content is not part of the results.
+
+    - every imported file that could not be parsed, whatever the reason;
+    - files of the latest import job that never got that far (e.g. path not found).
+      Only the latest job, so that correcting a path and importing again clears it.
+    """
+    rows = c.execute("""SELECT original_name, original_path, parse_error FROM document_version
+                        WHERE project_id=? AND parse_status IN ('failed','unsupported') ORDER BY import_seq""", (pid,)).fetchall()
+    out = [{"file": r["original_name"], "reason": r["parse_error"]} for r in rows]
+    seen = {r["original_path"] for r in rows}
+    job = c.execute("SELECT * FROM job WHERE project_id=? AND kind='pipeline' ORDER BY rowid DESC LIMIT 1", (pid,)).fetchone()
+    if job is None:
+        return out
+    inputs = loads(job["params_json"], {}).get("inputs", [])
+    # While the job is still going, pending files are simply not due yet.
+    states = ("failed",) if job["status"] in ("queued", "running") else ("failed", "pending")
+    for s in c.execute("SELECT * FROM job_step WHERE job_id=? AND step='ingest' AND outcome IS NULL ORDER BY ord", (job["id"],)):
+        path = Path(inputs[int(s["item"])]["path"])
+        if s["status"] in states and str(path.resolve()) not in seen:
+            seen.add(str(path.resolve()))
+            out.append({"file": path.name, "reason": s["error"] or "尚未匯入（工作未完成）"})
+    return out
+
+
+def completeness_note(c: sqlite3.Connection, pid: str) -> str | None:
+    n = len(unread_files(c, pid))
+    return f"有 {n} 個檔案未讀取，結果不完整" if n else None
 
 
 def format_locator(span) -> str:
@@ -187,6 +225,7 @@ def build_report(app, pid: str) -> dict:
         "generated_at": now_iso(),
         "project": {"id": proj["id"], "name": proj["name"], "active_asset_version_id": proj["active_asset_version_id"]},
         "note": SYNTHETIC_NOTE,
+        "unread_files": unread_files(c, pid), "completeness_note": completeness_note(c, pid),
         "versions": versions, "pairs": pairs, "changes": changes,
         "impacts": impact_rows(c, pid, rs), "issues": issue_rows(c, pid, rs),
         "requirements": [{k: r[k] for k in ("id", "clause_id", "original_name", "revision", "parameter", "comparator",

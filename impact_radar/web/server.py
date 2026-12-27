@@ -26,9 +26,9 @@ from ..export import export_all
 from ..jobs import Runner
 from ..parsers import adapter_status, parse_file
 from ..pipeline import create_pipeline_job
-from ..report import (APPLIC_LABEL, CATEGORY_LABEL, CHANGE_LABEL, ROLE_LABEL, EVAL_LABEL, LINK_LABEL, PARSE_LABEL, REQ_STATUS_LABEL,
-                      REVIEW_LABEL, SYNTHETIC_NOTE, format_locator, impact_rows, issue_rows, requirement_rows,
-                      short_ref, source_ref)
+from ..report import (APPLIC_LABEL, CATEGORY_LABEL, CHANGE_LABEL, ROLE_LABEL, EVAL_LABEL, LINK_LABEL, REQ_STATUS_LABEL,
+                      REVIEW_LABEL, SYNTHETIC_NOTE, completeness_note, format_locator, impact_rows, issue_rows, parse_label,
+                      requirement_rows, short_ref, source_ref, unread_files)
 from ..review import ReviewError, ReviewState, add_review, revoke_review
 from ..search import search
 from ..units import DATUM_LABELS
@@ -201,7 +201,8 @@ def v_overview(h: Handler, pid: str):
         "影響候選": "SELECT COUNT(*) FROM impact WHERE project_id=?",
         "衝突與缺證據": "SELECT COUNT(*) FROM issue WHERE project_id=?",
         "會議抽取": "SELECT COUNT(*) FROM decision WHERE project_id=?"}.items()}
-    rows = [[e(k), e(v)] for k, v in counts.items()]
+    note = completeness_note(c._conn(), pid)
+    rows = [[e(k), e(v) + (f' <b class="err">{e(note)}</b>' if note and k == "影響候選" else "")] for k, v in counts.items()]
     body = f"""<div class="card">{table(["項目", "數量"], rows)}</div>
     <div class="card"><p>流程：匯入 → 解析 → 版本配對 → 條文差異 → 設備比對 → 影響候選 → 人工確認 → 匯出報告</p>
     <p>{h.f(f"/p/{pid}/recompute", {}, "重新計算分析")}</p>
@@ -212,7 +213,8 @@ def v_overview(h: Handler, pid: str):
 def p_recompute(h: Handler, pid: str):
     h.project(pid)
     r = recompute(h.app, pid)
-    _redirect(f"/p/{pid}/", f"已重新計算：配對 {r['pairs']}、變更 {r['changes']}、影響候選 {r['impacts']}")
+    _redirect(f"/p/{pid}/", f"已重新計算：配對 {r['pairs']}、變更 {r['changes']}、影響候選 {r['impacts']}"
+              + (f"（{note}）" if (note := completeness_note(h.app.db._conn(), pid)) else ""))
 
 
 def v_import(h: Handler, pid: str):
@@ -224,7 +226,7 @@ def v_import(h: Handler, pid: str):
         else:
             res = parse_file(asset_path)
             if res.status != "parsed":
-                mapping_html = f'<div class="err">設備表無法讀取（{e(PARSE_LABEL.get(res.status))}）：{e(res.error)}</div>'
+                mapping_html = f'<div class="err">設備表無法讀取（{e(parse_label(res.status, asset_path))}）：{e(res.error)}</div>'
             else:
                 header = res.meta.get("header", [])
                 opts = lambda sel: "".join(f'<option value="{e(x)}"{" selected" if x == sel else ""}>{e(x)}</option>' for x in header)
@@ -296,7 +298,7 @@ def v_documents(h: Handler, pid: str):
     for v in h.app.db.query("SELECT * FROM document_version WHERE project_id=? ORDER BY import_seq", (pid,)):
         n = h.app.db.one("SELECT COUNT(*) FROM source_span WHERE version_id=?", (v["id"],))[0]
         rows.append([e(v["import_seq"]), e(KIND_LABEL.get(v["kind"])), e(v["original_name"]), e(v["doc_code"] or "—"),
-                     e(v["revision"] or "未載明"), f'<span class="tag st-{"confirmed" if v["parse_status"] == "parsed" else "conflicting" if v["parse_status"] in ("failed", "unsupported") else "needs_review"}">{e(PARSE_LABEL.get(v["parse_status"]))}</span>'
+                     e(v["revision"] or "未載明"), f'<span class="tag st-{"confirmed" if v["parse_status"] == "parsed" else "conflicting" if v["parse_status"] in ("failed", "unsupported") else "needs_review"}">{e(parse_label(v["parse_status"], v["original_name"]))}</span>'
                      + (f'<br><span class="muted">{e(v["parse_error"])}</span>' if v["parse_error"] else ""),
                      e(f'{v["parser_name"]} {v["parser_version"]}'), e(n), f'<code>{e(v["sha256"])}</code>', e(v["imported_at"])])
     body = table(["#", "類型", "檔名", "文件編號（內容）", "版次（內容）", "解析狀態", "解析器", "片段數", "SHA-256", "匯入時間（UTC）"], rows)
@@ -355,6 +357,13 @@ def v_diff(h: Handler, pid: str):
     return h.page(pid, "新舊版差異", body, "diff")
 
 
+def unread_html(c, pid: str) -> str:
+    note = completeness_note(c, pid)
+    if not note:
+        return ""
+    return f'<b class="err">{e(note)}</b>（' + "、".join(e(u["file"]) for u in unread_files(c, pid)) + "）"
+
+
 def v_impacts(h: Handler, pid: str):
     c = h.app.db._conn()
     rows = impact_rows(c, pid)
@@ -395,7 +404,7 @@ def v_impacts(h: Handler, pid: str):
     links = lambda key, d: " ".join(f'<a href="{e(url(f"/p/{pid}/impacts", **{**{"evaluation": fe, "link": fl, "status": fs}, key: k}))}">{e(v)}</a>'
                                      for k, v in [("", "全部"), *d.items()])
     body = (f"<p>判定：{links('evaluation', EVAL_LABEL)}<br>關聯：{links('link', LINK_LABEL)}<br>確認狀態：{links('status', REVIEW_LABEL)}</p>"
-            f"<p>共 {len(rows)} 筆。只有 A、B 為已確認關聯；C 為推導候選並顯示依據。本頁不使用百分比信心分數。</p>"
+            f"<p>共 {len(rows)} 筆。{unread_html(c, pid)}</p><p>只有 A、B 為已確認關聯；C 為推導候選並顯示依據。本頁不使用百分比信心分數。</p>"
             + ("".join(cards) or '<p class="muted">（無資料）</p>'))
     return h.page(pid, "受影響設備候選", body, "impacts")
 
@@ -579,9 +588,7 @@ def p_job_resume(h: Handler, pid: str, jid: str):
     job = h.app.db.one("SELECT * FROM job WHERE id=? AND project_id=?", (jid, pid))
     if job is None:
         raise LookupError(jid)
-    with h.app.db.connect() as c:
-        c.execute("UPDATE job_step SET status='pending', attempts=0, error=NULL WHERE job_id=? AND status IN ('failed','running')", (jid,))
-        c.execute("UPDATE job SET status='queued', cancel_requested=0, error=NULL, finished_at=NULL WHERE id=?", (jid,))
+    h.server.runner.requeue(jid)
     h.server.runner.run_in_background(jid)
     _redirect(f"/p/{pid}/jobs", "已續跑")
 
@@ -615,6 +622,7 @@ def v_export(h: Handler, pid: str):
             links = " ".join(f'<a href="/p/{e(pid)}/exports/{e(d.name)}/{e(f.name)}">{e(f.name)}</a>' for f in sorted(d.iterdir()))
             rows.append([e(d.name), links])
     body = (h.f(f"/p/{pid}/export", {}, "產生報告（HTML／Markdown／CSV／JSON）", btn_cls="primary")
+            + (f"<p>{unread}</p>" if (unread := unread_html(h.app.db._conn(), pid)) else "")
             + f'<p class="muted">輸出目錄：{e(base)}</p>' + table(["批次", "檔案"], rows))
     return h.page(pid, "匯出報告", body, "export")
 
