@@ -83,3 +83,25 @@ def test_ifc_corrupt_is_failed(tmp_path):
     p = tmp_path / "bad.ifc"
     p.write_text("ISO-10303-21;\nthis is not ifc\n", encoding="ascii")
     assert parse_file(str(p)).status == "failed"
+
+
+def test_unsupported_install_path_is_reported_and_recovers_after_moving(app, runner, tmp_path, monkeypatch):
+    """ifcopenshell crashes when installed in a folder outside the ANSI code page (see ifc_check)."""
+    from impact_radar import parsers
+    ifc = tmp_path / "model.ifc"
+    make_ifc(ifc)
+    inputs = [{"path": str(ifc), "kind": "asset_table", "mapping": MAPPING}]
+    with monkeypatch.context() as m:
+        m.setattr("ifc_check.install_path_problem", lambda: "路徑含有「测试」")
+        m.setattr(parsers.get_adapter("ifcopenshell"), "isolated", False)  # the patch does not reach a subprocess
+        st = next(a for a in parsers.adapter_status() if a["name"] == "ifcopenshell")
+        assert (st["available"], st["reason"]) == (False, "路徑含有「测试」")
+        for _ in range(2):  # importing again must not turn the failure into a success
+            pid, jid, status = run_pipeline(app, runner, "moved", inputs)
+            assert status == "partial"
+            assert "路徑含有「测试」" in app.db.one("SELECT error FROM job WHERE id=?", (jid,))["error"]
+    # Program moved to a supported folder, same project and same file.
+    pid, _, status = run_pipeline(app, runner, "moved", inputs)
+    assert status == "succeeded"
+    assert len(app.db.query("SELECT * FROM asset WHERE project_id=?", (pid,))) == 2
+    assert not app.db.query("SELECT * FROM issue WHERE project_id=? AND kind LIKE 'parse_%'", (pid,))

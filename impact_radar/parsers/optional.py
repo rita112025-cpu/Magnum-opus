@@ -262,7 +262,19 @@ class IfcAdapter:
             return False, "未安裝 ifcopenshell（選配，LGPL-3.0）"
         return True, "可用（僅讀屬性，不讀幾何）"
 
+    def install_problem(self) -> str:
+        """Why the installed package cannot work here, or "".
+
+        Kept apart from available(): an unavailable adapter makes the file "unsupported",
+        which neither marks the job as partial nor is retried on the next import.
+        """
+        from ifc_check import install_path_problem  # light module: does not import ifcopenshell
+        return install_path_problem()
+
     def parse(self, path: str) -> ParseResult:
+        problem = self.install_problem()  # must come first: the crash cannot be caught
+        if problem:
+            return ParseResult("failed", self.name, self.version(), error=problem)
         import ifcopenshell
         import ifcopenshell.util.element as ue
         import ifcopenshell.util.unit as uu
