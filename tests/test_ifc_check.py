@@ -194,3 +194,17 @@ def test_gpl_and_web_dependencies_are_not_loaded():
             "print([m for m in ('bcf', 'flask', 'odf', 'pystache') if m in sys.modules])")
     out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, check=True)
     assert out.stdout.strip() == "[]"
+
+
+def test_unsupported_install_path_is_explained():
+    from ifc_check import install_path_problem
+    assert install_path_problem("C:\\tools\\測試\\x.py", "cp950") == ""
+    assert "「測試」" in install_path_problem("C:\\tools\\測試\\x.py", "cp1252")
+    assert install_path_problem() == ""
+
+
+def test_check_install(capsys, monkeypatch):
+    assert main(["--check-install"]) == 0
+    monkeypatch.setattr("ifc_check.__main__.install_path_problem", lambda: "路徑問題")
+    assert main(["--check-install"]) == 4 and main(["x.ifc", "--out", "y"]) == 4
+    assert "路徑問題" in capsys.readouterr().err
