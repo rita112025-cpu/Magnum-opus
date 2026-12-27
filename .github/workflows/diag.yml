@@ -1,0 +1,38 @@
+name: diag
+on: push
+jobs:
+  diag:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {folder: "ascii", acp: "1252"}
+          - {folder: "café", acp: "1252"}
+          - {folder: "測試", acp: "1252"}
+          - {folder: "測試", acp: "950"}
+          - {folder: "测试", acp: "950"}
+    env: {PYTHONIOENCODING: utf-8}
+    defaults: {run: {working-directory: "${{ matrix.folder }}"}}
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: "${{ matrix.folder }}"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: zh-TW code page for python.exe
+        if: matrix.acp == '950'
+        run: |
+          $mt = (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\10*\x64\mt.exe" | Select-Object -Last 1).FullName
+          $py = "$env:pythonLocation\python.exe"
+          & $mt -nologo "-inputresource:$py;#1" -manifest tools\_diag\m.xml "-outputresource:$py;#1"
+          if ($LASTEXITCODE) { exit 1 }
+      - run: python -m venv .venv
+      - run: .venv\Scripts\python -m pip install -q -r requirements-ifc.txt
+      - run: .venv\Scripts\python -m pip install -q --no-deps -r requirements-ifccheck.txt
+      - name: DIAG
+        run: |
+          .venv\Scripts\python -c "import ctypes; print('ACP', ctypes.windll.kernel32.GetACP())"
+          .venv\Scripts\python tools\_diag\d.py
+          .venv\Scripts\python -X faulthandler -m ifc_check samples\synthetic_ifc\exercise.ifc --out data\r
+          echo "ifc_check exit $LASTEXITCODE"
+          exit 0
