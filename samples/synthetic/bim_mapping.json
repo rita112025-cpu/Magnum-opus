@@ -1,0 +1,9 @@
+{
+  "asset_tag": "設備編號",
+  "location": "位置",
+  "category": "設備種類",
+  "size": "尺寸",
+  "height": "安裝高度",
+  "height_unit": {"column": "高度單位"},
+  "height_datum": {"column": "高度基準"}
+}

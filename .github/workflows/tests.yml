@@ -1,0 +1,92 @@
+name: Tests
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest
+  ifc:
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt -r requirements-ifc.txt
+      - run: pip install --no-deps -r requirements-ifccheck.txt
+      - run: python -m pytest tests/test_ifc.py tests/test_ifc_check.py tests/test_missing_parser.py -rs
+  # Runs setup.bat itself, the way a user would. The runner's ANSI code page is 1252:
+  # "café" is representable in it (like Chinese on a Traditional Chinese Windows), "測試" is not.
+  setup-ifccheck:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {python: "3.12", folder: "café folder", supported: true}
+          - {python: "3.13", folder: "my folder", supported: true}
+          - {python: "3.12", folder: "測試 folder", supported: false}
+    env:
+      PYTHONIOENCODING: utf-8
+      PY_PYTHON3: ${{ matrix.python }}  # the version that "py -3" in setup.bat selects
+    defaults:
+      run:
+        shell: cmd
+        working-directory: ${{ matrix.folder }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: ${{ matrix.folder }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Unsupported folder is refused with an explanation
+        if: ${{ !matrix.supported }}
+        run: |
+          call setup.bat --with-ifccheck < nul > setup.log 2>&1
+          set RC=%errorlevel%
+          type setup.log
+          if not %RC%==1 exit /b 1
+          findstr /c:"ifcopenshell" setup.log | findstr /c:"Magnum-opus" > nul || exit /b 1
+          findstr /c:"[OK] Setup finished" setup.log && exit /b 1
+          .venv\Scripts\python -X utf8 -c "assert '\u300c\u6e2c\u8a66\u300d' in open('setup.log', encoding='utf-8', errors='replace').read()" || exit /b 1
+          .venv\Scripts\python -m ifc_check samples\synthetic_ifc\exercise.ifc --out data\r1
+          if not %errorlevel%==4 exit /b 1
+          .venv\Scripts\python tools\check_ifc_import.py failed || exit /b 1
+          exit /b 0
+      - name: First run
+        if: matrix.supported
+        run: call setup.bat --with-ifccheck < nul
+      - name: Second run on an existing .venv
+        if: matrix.supported
+        run: call setup.bat --with-ifccheck < nul
+      - name: Python version and excluded packages
+        if: matrix.supported
+        run: |
+          .venv\Scripts\python -c "import sys; print(sys.version); assert '%%d.%%d' %% sys.version_info[:2] == '${{ matrix.python }}'" || exit /b 1
+          .venv\Scripts\python -c "import importlib.util as u; bad=[m for m in ('bcf','flask','odf','pystache') if u.find_spec(m)]; print('excluded packages found:', bad); assert not bad" || exit /b 1
+      - name: Documented command finds the planted defects (exit code 1)
+        if: matrix.supported
+        run: |
+          .venv\Scripts\python -m ifc_check samples\synthetic_ifc\exercise.ifc --out data\ifc_report_1
+          if not %errorlevel%==1 exit /b 1
+          findstr /c:"PIPE-03" data\ifc_report_1\review.csv || exit /b 1
+          exit /b 0
+      - name: impact_radar imports IFC
+        if: matrix.supported
+        run: .venv\Scripts\python tools\check_ifc_import.py parsed
+      - name: Corrected model is clean (exit code 0)
+        if: matrix.supported
+        run: .venv\Scripts\python -m ifc_check samples\synthetic_ifc\exercise_fixed.ifc --out data\ifc_report_2

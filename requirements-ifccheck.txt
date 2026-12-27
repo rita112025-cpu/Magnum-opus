@@ -1,0 +1,11 @@
+# ifc_check only. Install requirements-ifc.txt first, then this file WITH --no-deps:
+#   pip install -r requirements-ifc.txt
+#   pip install --no-deps -r requirements-ifccheck.txt
+# (setup.bat --with-ifccheck does both.)
+# --no-deps is deliberate: ifctester declares bcf-client (GPL-3.0), flask, odfpy and pystache,
+# which are only needed by its report writers / web app. ifc_check uses neither.
+ifcclash==0.9.0            # LGPL-3.0-or-later
+ifctester==0.9.0           # LGPL-3.0-or-later
+xmlschema==4.3.2           # MIT
+elementpath==5.1.4         # MIT
+typing_extensions==4.16.0  # PSF-2.0
