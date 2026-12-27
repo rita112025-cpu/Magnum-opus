@@ -44,6 +44,7 @@ if /I "%~1"=="--with-ifccheck" (
   if errorlevel 1 goto :pipfail
   ".venv\Scripts\python.exe" -m pip install --no-deps -r requirements-ifccheck.txt
   if errorlevel 1 goto :pipfail
+  ".venv\Scripts\python.exe" -m ifc_check --check-install || goto :fail
 )
 if /I "%~1"=="--dev" (
   ".venv\Scripts\python.exe" -m pip install -r requirements-dev.txt

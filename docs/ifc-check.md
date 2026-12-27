@@ -22,6 +22,9 @@ setup.bat --with-ifccheck
 .venv\Scripts\python -m ifc_check samples\synthetic_ifc\exercise.ifc --out data\ifc_report_1
 ```
 
+專案資料夾建議放在只含英文與數字的路徑。ifcopenshell 0.9.0 所在路徑若含有系統字碼頁無法表示的字元（例如西歐語系 Windows 上的中文），
+程式會直接崩潰且沒有訊息；`setup.bat` 與 `ifc_check` 會先檢查並說明原因。
+
 `--ids 規則.ids` 可換成自己的規則；預設的 `ifc_check/rules/synthetic_mep.ids` 只是合成示範，不是任何專案的要求。
 `--out` 內若已有報告會停止，不覆寫。
 
