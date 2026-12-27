@@ -21,6 +21,8 @@
 - `failed`：解析器例外、崩潰或逾時。這是「解析失敗」，不可當成沒有資料
 - `unsupported`：沒有可用的 adapter（registry 判定）
 
+adapter 可另外提供 `install_problem()`：套件已安裝但在此環境無法運作時回傳原因（例如 ifcopenshell 的安裝路徑含有系統字碼頁無法表示的字元）。狀態頁會顯示為不可用；匯入時回報 `failed` 而非 `unsupported`，讓工作標為 partial，排除問題後可重新匯入。
+
 Span 位置欄位只能填入底層工具實際提供的值。例如：PDF 沒有 /PageLabels 時 `printed_page` 留空；沒有座標時 `bbox` 留 None。
 
 表格型 adapter（CSV／XLSX／IFC）還要在 `meta` 中提供：

@@ -40,6 +40,9 @@ def adapter_status() -> list[dict]:
     out = []
     for a in ADAPTERS:
         ok, reason = a.available()
+        problem = a.install_problem() if ok and hasattr(a, "install_problem") else ""
+        if problem:
+            ok, reason = False, problem
         out.append({"name": a.name, "extensions": list(a.extensions), "optional": a.optional,
                     "isolated": a.isolated, "available": ok, "reason": reason})
     return out
